@@ -1,47 +1,51 @@
-# Amlogic A311D2 LPDDR4X eMMC GBE USB3 HDMI TX/RX LINE OUT/IN AP6256 WiFi/BT
-BOARD_NAME="CoreLab TVPro"
+# Amlogic A311D2 4GB/8GB LPDDR4 eMMC GbE SDIO Wi-Fi/BT HDMI
+BOARD_NAME="TVPro"
 BOARD_VENDOR="corelab"
 BOARDFAMILY="meson-s4t7"
-KERNEL_TARGET="legacy"
-MODULES_BLACKLIST="iv009_isp iv009_isp_sensor iv009_isp_lens iv009_isp_iq"
-PACKAGE_LIST_BOARD="alsa-ucm-conf" # Contain ALSA UCM top-level configuration file
+KERNEL_TARGET="edge"
+KERNEL_TEST_TARGET="edge"
 BOARD_MAINTAINER="retro98boy"
 INTRODUCED="2025"
-SERIALCON="ttyS0" # for vendor kernel
-# BOOT_FDT_FILE="amlogic/t7-a311d2-tvpro-8g.dtb" # not set on purpose; u-boot auto-selects fdt file
-
-# build uboot from source
+OVERLAY_PREFIX="t7-a311d2"
 BOOTCONFIG="tvpro_defconfig"
-KHADAS_BOARD_ID="tvpro" # used to compile the fip blobs
+KHADAS_BOARD_ID="tvpro"
+# U-Boot selects the DTB from the detected 4GB/8GB memory size.
+PACKAGE_LIST_BOARD="alsa-ucm-conf ir-keytable"
 
-OVERLAY_PREFIX='t7-a311d2'
-
-function post_family_config__tvpro() {
-	unset ASOUND_STATE
+function pre_install_kernel_debs__corelab-tvpro_boot_args() {
+	run_host_command_logged echo "extraargs=net.ifnames=0 no_console_suspend mem_sleep_default=s2idle" >> "${SDCARD}"/boot/armbianEnv.txt
 }
 
-function tvpro_bsp_legacy_postinst_link_video_firmware() {
-	ln -sf video_ucode.bin.t7 /lib/firmware/video/video_ucode.bin
+function pre_customize_image__corelab-tvpro() {
+	display_alert "${BOARD}" "Setting up AP6256 firmware symlinks" "info"
+
+	if [ -f "${SDCARD}/lib/firmware/brcm/BCM4345C5.hcd" ]; then
+		ln -sfv BCM4345C5.hcd \
+			"${SDCARD}/lib/firmware/brcm/BCM4345C5.corelab,tvpro.hcd"
+	fi
+	if [ -f "${SDCARD}/lib/firmware/brcm/brcmfmac43456-sdio.bin" ]; then
+		ln -sfv brcmfmac43456-sdio.bin "${SDCARD}/lib/firmware/brcm/brcmfmac43456-sdio.corelab,tvpro.bin"
+	fi
+	if [ -f "${SDCARD}/lib/firmware/brcm/brcmfmac43456-sdio.txt" ]; then
+		ln -sfv brcmfmac43456-sdio.txt "${SDCARD}/lib/firmware/brcm/brcmfmac43456-sdio.corelab,tvpro.txt"
+	fi
+	if [ -f "${SDCARD}/lib/firmware/brcm/brcmfmac43456-sdio.clm_blob" ]; then
+		ln -sfv brcmfmac43456-sdio.clm_blob "${SDCARD}/lib/firmware/brcm/brcmfmac43456-sdio.corelab,tvpro.clm_blob"
+	fi
 }
 
-function post_family_tweaks_bsp__tvpro() {
-	postinst_functions+=(tvpro_bsp_legacy_postinst_link_video_firmware)
-
+function post_family_tweaks_bsp__corelab-tvpro() {
 	display_alert "${BOARD}" "Installing ALSA UCM configuration files" "info"
 
-	install -Dm644 "${SRC}/packages/bsp/corelab-tvpro/corelab-tvpro-HiFi.conf" \
-		"${destination}/usr/share/alsa/ucm2/Amlogic/corelab-tvpro/corelab-tvpro-HiFi.conf"
-	install -Dm644 "${SRC}/packages/bsp/corelab-tvpro/corelab-tvpro.conf" \
-		"${destination}/usr/share/alsa/ucm2/Amlogic/corelab-tvpro/corelab-tvpro.conf"
+	install -Dm644 "${SRC}/packages/bsp/corelab-tvpro/CORELAB-TVPRO.conf" \
+		"${destination}/usr/share/alsa/ucm2/Amlogic/axg-sound-card/CORELAB-TVPRO.conf"
+	install -Dm644 "${SRC}/packages/bsp/corelab-tvpro/CORELAB-TVPRO-HiFi.conf" \
+		"${destination}/usr/share/alsa/ucm2/Amlogic/axg-sound-card/CORELAB-TVPRO-HiFi.conf"
+	mkdir -p "${destination}/usr/share/alsa/ucm2/conf.d/axg-sound-card"
+	ln -sf ../../Amlogic/axg-sound-card/CORELAB-TVPRO.conf \
+		"${destination}/usr/share/alsa/ucm2/conf.d/axg-sound-card/CORELAB-TVPRO.conf"
 
-	mkdir -p "${destination}/usr/share/alsa/ucm2/conf.d/corelab-tvpro"
-	ln -sfv ../../Amlogic/corelab-tvpro/corelab-tvpro.conf \
-		"${destination}/usr/share/alsa/ucm2/conf.d/corelab-tvpro/corelab-tvpro.conf"
-}
-
-function pre_install_kernel_debs__extra_boot_args() {
-	display_alert "$BOARD" "Add extra boot arguments" "info"
-	run_host_command_logged echo "extraargs=net.ifnames=0 no_console_suspend" >> "${SDCARD}"/boot/armbianEnv.txt
-
-	return 0
+	display_alert "${BOARD}" "Installing IR udev rule" "info"
+	install -Dm644 "${SRC}/packages/bsp/corelab-tvpro/65-corelab-tvpro-ir.rules" \
+		"${destination}/usr/lib/udev/rules.d/65-corelab-tvpro-ir.rules"
 }
